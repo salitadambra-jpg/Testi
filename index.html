@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testi sul palco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: stage tool, direct, readable at a distance
+   IDEA: a stage monitor / teleprompter fed by the setlist taped to the floor
+   PICTURE: the stage view itself, huge lines, section tag, bar counter, beat light
+   COLOUR and TYPE: console charcoal and warm grey, aqua LED for "now", amber-free; Barlow Condensed legends
+   LAYOUT: three tabs (Brani, Scaletta, Palco); stage is full-screen dark */
+:root{color-scheme:light dark;--bg:light-dark(#e8e5de,#161b1a);--panel:light-dark(#f6f4ef,#202826);--ink:light-dark(#1b201f,#e9ece8);--mute:light-dark(#5d6563,#9aa5a2);--line:light-dark(#cfcac0,#34403d);--led:light-dark(#0b8a74,#3fd6b4);--red:light-dark(#c8352b,#ff6a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.lab,nav button{font-family:"Barlow Condensed",Barlow,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:14px max(4vw,14px);border-bottom:1px solid var(--line)}
+header h1{font-size:28px;margin:0;line-height:1}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{font-size:20px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+nav button[aria-current=true]{background:var(--led);border-color:var(--led);color:light-dark(#fff,#0c1412)}
+.wrap{padding:20px max(4vw,14px);max-width:1240px;margin:0 auto}
+.cols{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line)}
+.list li:last-child{border:0}
+.list .pick{flex:1;text-align:left;background:none;border:0;color:var(--ink);font:16px Barlow,system-ui,sans-serif;min-height:44px;cursor:pointer;padding:6px 4px}
+.list .pick.on{color:var(--led);font-weight:600}
+.small{font-size:13px;color:var(--mute)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:12px}
+input,select,textarea{font:16px Barlow,system-ui,sans-serif;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:360px;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 16px Barlow,system-ui,sans-serif;cursor:pointer}
+.btn.pri{background:var(--led);border-color:var(--led);color:light-dark(#fff,#0c1412)}
+.btn.warn{color:var(--red)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--led);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.secs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.secs span{font-size:13px;padding:3px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.secs span.ins{border-style:dashed;color:var(--mute)}
+.help{font-size:14px;color:var(--mute);margin-top:12px}
+.help code{background:var(--bg);padding:1px 5px;border-radius:4px}
+/* Palco */
+#stage{position:fixed;inset:0;background:#0d1110;color:#eef2ef;display:none;flex-direction:column;z-index:10}
+#stage.on{display:flex}
+.st-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;border-bottom:1px solid #26302d}
+.st-title{font:700 clamp(22px,3vw,32px)/1 "Barlow Condensed",Barlow,system-ui,sans-serif;flex:1}
+.st-title small{font:500 16px Barlow,system-ui,sans-serif;color:#8f9b97;margin-left:10px;white-space:nowrap}
+.st-ctl{display:flex;flex-wrap:wrap;gap:6px}
+.st-ctl .btn,.st-ctl select{color:#eef2ef;border-color:#34403d;background:#161d1b;width:auto}
+.st-ctl .btn.pri{background:#3fd6b4;color:#0c1412;border-color:#3fd6b4}
+.st-main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:2vh 5vw;overflow:hidden}
+.st-sec{display:flex;align-items:center;gap:16px;margin-bottom:2vh}
+.st-tag{font:700 clamp(20px,3vw,30px)/1 "Barlow Condensed",Barlow,system-ui,sans-serif;color:#3fd6b4;text-transform:uppercase;letter-spacing:.02em}
+.st-bar{font:500 clamp(18px,2.4vw,26px) "Barlow Condensed",Barlow,system-ui,sans-serif;color:#8f9b97}
+.beat{width:18px;height:18px;border-radius:50%;background:#26302d}
+.beat.hit{background:#3fd6b4}.beat.one{background:#ff6a5c}
+.prog{height:8px;border-radius:4px;background:#26302d;margin-bottom:3vh}
+.prog i{display:block;height:100%;width:0;border-radius:4px;background:#3fd6b4}
+.st-lines{font:600 clamp(28px,5.2vw,64px)/1.2 Barlow;text-wrap:balance}
+.st-lines p{margin:0 0 .25em}
+.st-big{font:700 clamp(48px,11vw,140px)/1 "Barlow Condensed",Barlow,system-ui,sans-serif;text-transform:uppercase}
+.st-count{font:700 clamp(64px,16vw,200px)/1 "Barlow Condensed",Barlow,system-ui,sans-serif;color:#ff6a5c}
+.st-next{padding:12px 5vw 18px;border-top:1px solid #26302d;color:#8f9b97;font-size:clamp(16px,2vw,22px)}
+.st-next b{color:#eef2ef;font-weight:600}
+.st-msg{font-size:14px;color:#8f9b97;padding:0 16px 8px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(640px,92vw);width:100%}
+dialog textarea{min-height:240px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Testi sul palco</h1>
+  <nav>
+    <button type="button" data-v="songs">Brani</button>
+    <button type="button" data-v="sets">Scaletta</button>
+    <button type="button" data-v="stage">Palco</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section id="v-songs" class="cols">
+    <div class="card">
+      <div class="row" style="margin-top:0"><button class="btn pri" id="newSong" type="button">+ Nuovo brano</button></div>
+      <input id="search" type="search" placeholder="Cerca brano" aria-label="Cerca brano">
+      <ul class="list" id="songList"></ul>
+    </div>
+    <div class="card" id="editor"></div>
+  </section>
+
+  <section id="v-sets" class="cols" hidden>
+    <div class="card">
+      <div class="row" style="margin-top:0"><button class="btn pri" id="newSet" type="button">+ Nuova scaletta</button></div>
+      <ul class="list" id="setList"></ul>
+      <div class="row">
+        <button class="btn" id="exp" type="button">Esporta tutto</button>
+        <button class="btn" id="imp" type="button">Importa</button>
+      </div>
+      <p class="small">I brani restano salvati in questo browser. Usa "Esporta tutto" per fare una copia o passarli agli altri della band.</p>
+    </div>
+    <div class="card" id="setEditor"></div>
+  </section>
+</main>
+
+<div id="stage" role="dialog" aria-label="Vista palco">
+  <div class="st-top">
+    <div class="st-title" id="stTitle"></div>
+    <div class="st-ctl">
+      <button class="btn" id="pSong" type="button" aria-label="Brano precedente">⏮</button>
+      <button class="btn" id="pSec" type="button" aria-label="Sezione precedente">◀</button>
+      <button class="btn pri" id="play" type="button">Play</button>
+      <button class="btn" id="nSec" type="button" aria-label="Sezione successiva">▶</button>
+      <button class="btn" id="nSong" type="button" aria-label="Brano successivo">⏭</button>
+      <select id="from" aria-label="Parti da sezione"></select>
+      <select id="speed" aria-label="Velocità">
+        <option value="1">100%</option><option value="0.9">90%</option><option value="0.8">80%</option><option value="0.7">70%</option>
+      </select>
+      <button class="btn" id="midiBtn" type="button">MIDI</button>
+      <button class="btn" id="exit" type="button">Esci</button>
+    </div>
+  </div>
+  <div class="st-msg" id="stMsg"></div>
+  <div class="st-main">
+    <div class="st-sec"><span class="beat" id="beat"></span><span class="st-tag" id="stTag"></span><span class="st-bar" id="stBar"></span></div>
+    <div class="prog"><i id="prog"></i></div>
+    <div id="stBody"></div>
+  </div>
+  <div class="st-next" id="stNext"></div>
+</div>
+
+<dialog id="dlg">
+  <h2 id="dlgT" style="margin-top:0"></h2>
+  <textarea id="dlgTxt" aria-label="Dati"></textarea>
+  <p class="small" id="dlgMsg"></p>
+  <div class="row">
+    <button class="btn pri" id="dlgOk" type="button"></button>
+    <button class="btn" id="dlgClose" type="button">Chiudi</button>
+  </div>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const KEY = 'testi-palco-v1';
+
+const SAMPLE = {
+  songs: [
+    {id:'s1', title:'Luce di settembre (esempio)', bpm:112, beats:4, key:'La', midi:1, text:
+`[Intro 8]
+[Strofa 1 8]
+Cammino piano lungo il porto
+il vento porta via le voci
+[Ritornello 8]
+E resta solo questa luce
+che non si spegne mai
+[Solo 8]
+[Ritornello 8]
+E resta solo questa luce
+che non si spegne mai
+[Finale 4]`},
+    {id:'s2', title:'Strade di pietra (esempio)', bpm:96, beats:4, key:'Mi-', midi:2, text:
+`[Intro 4]
+[Strofa 1 8]
+Le strade di pietra raccontano
+storie che nessuno ascolta più
+[Stacco 2]
+[Ritornello 8]
+Ma noi restiamo qui
+a cantare fino a tardi
+[Finale 4]`},
+    {id:'s3', title:'Ultimo treno (esempio)', bpm:140, beats:4, key:'Re', midi:3, text:
+`[Intro 8]
+[Strofa 1 8]
+L'ultimo treno è già partito
+e io sono ancora qui
+[Ritornello 8]
+Corri corri non fermarti
+la notte è ancora lunga
+[Finale 4]`}
+  ],
+  sets: [{id:'l1', name:'Concerto (esempio)', ids:['s1','s2','s3']}]
+};
+
+let db;
+try { db = JSON.parse(localStorage.getItem(KEY)) || structuredClone(SAMPLE); } catch { db = structuredClone(SAMPLE); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
+let curSong = db.songs[0]?.id, curSet = db.sets[0]?.id, view = 'songs';
+
+// Brano: testo -> sezioni con battute
+function parse(song) {
+  const secs = [];
+  for (const raw of song.text.split('\n')) {
+    const l = raw.trim(), m = l.match(/^\[(.+?)\s+(\d+)\]$/);
+    if (m) secs.push({name: m[1], bars: +m[2], lines: []});
+    else if (l && secs.length) secs[secs.length - 1].lines.push(l);
+  }
+  let beat = 0;
+  for (const s of secs) { s.start = beat; s.len = s.bars * song.beats; beat += s.len; }
+  return {secs, total: beat};
+}
+const dur = (song, beats) => beats * 60 / song.bpm;
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const byId = id => db.songs.find(s => s.id === id);
+
+// ---- Brani ----
+function renderSongs() {
+  const q = $('search').value.toLowerCase();
+  $('songList').innerHTML = db.songs.filter(s => s.title.toLowerCase().includes(q)).map(s =>
+    `<li><button class="pick ${s.id === curSong ? 'on' : ''}" data-id="${esc(s.id)}" type="button">${esc(s.title)}</button><span class="small">${esc(s.bpm)}</span></li>`).join('') || '<li class="small">Nessun brano</li>';
+  const s = byId(curSong);
+  if (!s) { $('editor').innerHTML = '<p class="small">Crea un brano per iniziare.</p>'; return; }
+  const p = parse(s);
+  $('editor').innerHTML = `
+    <div class="grid">
+      <label class="f" style="grid-column:1/-1">Titolo<input id="eTitle" value="${esc(s.title)}"></label>
+      <label class="f">BPM<input id="eBpm" type="number" min="30" max="300" value="${esc(s.bpm)}"></label>
+      <label class="f">Battiti per battuta<select id="eBeats">${[2,3,4,5,6,7].map(b => `<option ${b == s.beats ? 'selected' : ''}>${b}</option>`).join('')}</select></label>
+      <label class="f">Tonalità<input id="eKey" value="${esc(s.key)}"></label>
+      <label class="f">Numero MIDI<input id="eMidi" type="number" min="0" max="127" value="${esc(s.midi)}"></label>
+    </div>
+    <label class="f">Testo diviso in sezioni<textarea id="eText" spellcheck="false">${esc(s.text)}</textarea></label>
+    <p class="small" id="eSum"></p>
+    <div class="secs" id="eSecs"></div>
+    <div class="row"><button class="btn warn" id="eDel" type="button">Elimina brano</button><span class="small" id="eDelMsg"></span></div>
+    <p class="help">Ogni sezione inizia con <code>[Nome battute]</code>, per esempio <code>[Strofa 1 16]</code> o <code>[Intro 8]</code>. Le righe sotto sono il testo. Una sezione senza righe è strumentale.</p>`;
+  summary(s, p);
+  const bind = (id, k, num) => $(id).addEventListener('input', e => {
+    s[k] = num ? +e.target.value || 0 : e.target.value; save(); summary(s, parse(s));
+    if (k === 'title' || k === 'bpm') renderSongList();
+  });
+  bind('eTitle', 'title'); bind('eBpm', 'bpm', 1); bind('eKey', 'key'); bind('eMidi', 'midi', 1); bind('eText', 'text');
+  $('eBeats').addEventListener('change', e => { s.beats = +e.target.value; save(); summary(s, parse(s)); });
+  let armed = false;
+  $('eDel').addEventListener('click', () => {
+    if (!armed) { armed = true; $('eDelMsg').textContent = 'Premi di nuovo per confermare.'; return; }
+    db.songs = db.songs.filter(x => x.id !== s.id);
+    db.sets.forEach(l => l.ids = l.ids.filter(i => i !== s.id));
+    curSong = db.songs[0]?.id; save(); renderSongs();
+  });
+}
+function renderSongList() {
+  const ed = document.activeElement?.id;
+  const q = $('search').value.toLowerCase();
+  $('songList').innerHTML = db.songs.filter(s => s.title.toLowerCase().includes(q)).map(s =>
+    `<li><button class="pick ${s.id === curSong ? 'on' : ''}" data-id="${esc(s.id)}" type="button">${esc(s.title)}</button><span class="small">${esc(s.bpm)}</span></li>`).join('');
+  if (ed) $(ed)?.focus();
+}
+function summary(s, p) {
+  $('eSum').textContent = p.secs.length ? `${p.secs.length} sezioni · ${p.total / s.beats} battute · durata ${mmss(dur(s, p.total))}` : 'Nessuna sezione trovata: aggiungi per esempio [Intro 8].';
+  $('eSecs').innerHTML = p.secs.map(x => `<span class="${x.lines.length ? '' : 'ins'}">${esc(x.name)} · ${x.bars}</span>`).join('');
+}
+$('songList').addEventListener('click', e => { const b = e.target.closest('.pick'); if (b) { curSong = b.dataset.id; renderSongs(); } });
+$('search').addEventListener('input', renderSongList);
+$('newSong').addEventListener('click', () => {
+  const s = {id: uid(), title: 'Nuovo brano', bpm: 120, beats: 4, key: '', midi: db.songs.length + 1, text: '[Intro 8]\n[Strofa 1 16]\nPrima riga\nSeconda riga\n[Ritornello 8]\n...\n[Finale 4]'};
+  db.songs.push(s); curSong = s.id; save(); $('search').value = ''; renderSongs(); $('eTitle').select();
+});
+
+// ---- Scalette ----
+function renderSets() {
+  $('setList').innerHTML = db.sets.map(l => `<li><button class="pick ${l.id === curSet ? 'on' : ''}" data-id="${esc(l.id)}" type="button">${esc(l.name)}</button><span class="small">${l.ids.length}</span></li>`).join('');
+  const l = db.sets.find(x => x.id === curSet);
+  if (!l) { $('setEditor').innerHTML = '<p class="small">Crea una scaletta.</p>'; return; }
+  const tot = l.ids.reduce((a, id) => { const s = byId(id); return a + (s ? dur(s, parse(s).total) : 0); }, 0);
+  const free = db.songs.filter(s => !l.ids.includes(s.id));
+  $('setEditor').innerHTML = `
+    <label class="f">Nome scaletta<input id="lName" value="${esc(l.name)}"></label>
+    <p class="small">${l.ids.length} brani · durata totale ${mmss(tot)}</p>
+    <ol class="list" id="lSongs">${l.ids.map((id, i) => { const s = byId(id); return s ? `<li>
+      <span class="small" style="width:2em;text-align:right">${i + 1}</span>
+      <span style="flex:1">${esc(s.title)} <span class="small">· ${esc(s.bpm)} bpm · MIDI ${esc(s.midi)}</span></span>
+      <button class="btn" data-a="up" data-i="${i}" type="button" aria-label="Su">↑</button>
+      <button class="btn" data-a="down" data-i="${i}" type="button" aria-label="Giù">↓</button>
+      <button class="btn warn" data-a="rm" data-i="${i}" type="button" aria-label="Togli">✕</button></li>` : ''; }).join('')}</ol>
+    <div class="row">
+      <select id="lAdd" aria-label="Aggiungi brano" style="flex:1"><option value="">Aggiungi un brano…</option>${free.map(s => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('')}</select>
+    </div>
+    <div class="row"><button class="btn pri" id="lGo" type="button">Vai sul palco</button><button class="btn warn" id="lDel" type="button">Elimina scaletta</button><span class="small" id="lDelMsg"></span></div>`;
+  $('lName').addEventListener('input', e => { l.name = e.target.value; save(); });
+  $('lName').addEventListener('change', renderSets);
+  $('lAdd').addEventListener('change', e => { if (e.target.value) { l.ids.push(e.target.value); save(); renderSets(); } });
+  $('lSongs').addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const i = +b.dataset.i, a = b.dataset.a;
+    if (a === 'rm') l.ids.splice(i, 1);
+    if (a === 'up' && i > 0) [l.ids[i - 1], l.ids[i]] = [l.ids[i], l.ids[i - 1]];
+    if (a === 'down' && i < l.ids.length - 1) [l.ids[i + 1], l.ids[i]] = [l.ids[i], l.ids[i + 1]];
+    save(); renderSets();
+  });
+  $('lGo').addEventListener('click', () => show('stage'));
+  let armed = false;
+  $('lDel').addEventListener('click', () => {
+    if (!armed) { armed = true; $('lDelMsg').textContent = 'Premi di nuovo per confermare.'; return; }
+    db.sets = db.sets.filter(x => x.id !== l.id); curSet = db.sets[0]?.id; save(); renderSets();
+  });
+}
+$('setList').addEventListener('click', e => { const b = e.target.closest('.pick'); if (b) { curSet = b.dataset.id; renderSets(); } });
+$('newSet').addEventListener('click', () => { const l = {id: uid(), name: 'Nuova scaletta', ids: []}; db.sets.push(l); curSet = l.id; save(); renderSets(); $('lName').select(); });
+
+// Esporta / importa
+let dlgMode = '';
+function openDlg(mode) {
+  dlgMode = mode;
+  $('dlgT').textContent = mode === 'exp' ? 'Esporta tutti i brani e le scalette' : 'Importa brani e scalette';
+  $('dlgOk').textContent = mode === 'exp' ? 'Copia' : 'Importa';
+  $('dlgTxt').value = mode === 'exp' ? JSON.stringify(db) : '';
+  $('dlgMsg').textContent = mode === 'exp' ? 'Copia questo testo e salvalo in un file, o mandalo agli altri.' : 'Incolla qui il testo esportato. I brani con lo stesso nome vengono aggiornati.';
+  $('dlg').showModal();
+}
+$('exp').addEventListener('click', () => openDlg('exp'));
+$('imp').addEventListener('click', () => openDlg('imp'));
+$('dlgClose').addEventListener('click', () => $('dlg').close());
+$('dlgOk').addEventListener('click', async () => {
+  if (dlgMode === 'exp') {
+    try { await navigator.clipboard.writeText($('dlgTxt').value); $('dlgMsg').textContent = 'Copiato.'; }
+    catch { $('dlgTxt').select(); $('dlgMsg').textContent = 'Copia non riuscita: il testo è selezionato, usa Ctrl+C.'; }
+    return;
+  }
+  try {
+    const d = JSON.parse($('dlgTxt').value);
+    for (const s of d.songs || []) {
+      if (typeof s.title !== 'string' || typeof s.text !== 'string') continue;
+      const ex = db.songs.find(x => x.title === s.title);
+      const clean = {title: s.title, text: s.text, bpm: +s.bpm || 120, beats: +s.beats || 4, key: String(s.key ?? ''), midi: +s.midi || 0};
+      if (ex) Object.assign(ex, clean); else db.songs.push({id: String(s.id || uid()), ...clean});
+    }
+    for (const l of d.sets || []) if (!db.sets.find(x => x.name === l.name)) db.sets.push({id: uid(), name: String(l.name), ids: (l.ids || []).map(String).filter(byId)});
+    save(); $('dlgMsg').textContent = 'Importato.'; renderSets();
+  } catch { $('dlgMsg').textContent = 'Testo non valido.'; }
+});
+
+// ---- Palco ----
+const P = {i: 0, song: null, p: null, playing: false, pos: 0, t0: 0, b0: 0, src: 'int', last: ''};
+const setIds = () => db.sets.find(x => x.id === curSet)?.ids.filter(byId) || db.songs.map(s => s.id);
+
+function loadSong(i, beat = 0) {
+  const ids = setIds(); if (!ids.length) return;
+  P.i = Math.max(0, Math.min(ids.length - 1, i));
+  P.song = byId(ids[P.i]); P.p = parse(P.song); P.pos = beat; P.last = '';
+  if (P.playing && P.src === 'int') { P.t0 = performance.now(); P.b0 = beat; }
+  $('stTitle').innerHTML = `${esc(P.song.title)}<small>${P.i + 1} di ${ids.length} · ${esc(P.song.bpm)} bpm${P.song.key ? ' · ' + esc(P.song.key) : ''}</small>`;
+  $('from').innerHTML = P.p.secs.map((s, k) => `<option value="${k}">${esc(s.name)}</option>`).join('');
+  draw();
+}
+function setPlaying(on) {
+  P.playing = on;
+  if (on) { if (P.pos >= P.p.total) P.pos = 0; P.t0 = performance.now(); P.b0 = P.pos; }
+  $('play').textContent = on ? 'Pausa' : 'Play';
+}
+function jumpSec(k) {
+  const s = P.p.secs[Math.max(0, Math.min(P.p.secs.length - 1, k))]; if (!s) return;
+  P.pos = s.start; P.t0 = performance.now(); P.b0 = s.start; P.last = ''; draw();
+}
+const secAt = pos => { let k = 0; P.p.secs.forEach((s, j) => { if (pos >= s.start) k = j; }); return k; };
+
+function draw() {
+  if (!P.p) return;
+  const secs = P.p.secs;
+  if (!secs.length) { $('stBody').innerHTML = '<p class="st-lines">Questo brano non ha sezioni.</p>'; return; }
+  const pos = Math.min(P.pos, P.p.total - 1e-6), k = secAt(pos), s = secs[k], nx = secs[k + 1];
+  const inSec = pos - s.start, bar = Math.floor(inSec / P.song.beats), beat = Math.floor(inSec % P.song.beats);
+  $('prog').style.width = (inSec / s.len * 100) + '%';
+  const bd = $('beat'); bd.className = 'beat' + (P.playing ? (beat === 0 ? ' one' : (inSec % 1 < 0.25 ? ' hit' : '')) : '');
+  const left = s.bars - bar, ins = !s.lines.length, cd = ins && nx && nx.lines.length && left <= 4;
+  const ended = P.pos >= P.p.total;
+  const sig = [k, bar, cd, ended].join('|');
+  if (sig === P.last) return;
+  P.last = sig;
+  $('from').value = k;
+  $('stTag').textContent = s.name;
+  $('stBar').textContent = `battuta ${bar + 1} di ${s.bars}`;
+  if (ended) {
+    const nextSong = byId(setIds()[P.i + 1]);
+    $('stBody').innerHTML = `<div class="st-big">Fine</div>`;
+    $('stNext').innerHTML = nextSong ? `Prossimo brano: <b>${esc(nextSong.title)}</b>` : 'Fine della scaletta';
+    return;
+  }
+  if (ins) {
+    $('stBody').innerHTML = `<div class="st-big">${esc(s.name)}</div>` + (cd ? `<div class="st-count">${left}</div>` : '');
+  } else {
+    $('stBody').innerHTML = `<div class="st-lines">${s.lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>`;
+  }
+  $('stNext').innerHTML = nx ? `Dopo: <b>${esc(nx.name)}</b>${nx.lines[0] ? ' — ' + esc(nx.lines[0]) : ''}` : 'Ultima sezione';
+}
+
+function tick() {
+  if (P.playing && P.src === 'int' && P.song) {
+    P.pos = P.b0 + (performance.now() - P.t0) / 60000 * P.song.bpm * +$('speed').value;
+    if (P.pos >= P.p.total) { P.pos = P.p.total; setPlaying(false); }
+  }
+  if ($('stage').classList.contains('on')) draw();
+  requestAnimationFrame(tick);
+}
+
+$('play').addEventListener('click', () => setPlaying(!P.playing));
+$('pSec').addEventListener('click', () => jumpSec(secAt(P.pos) - (P.pos - P.p.secs[secAt(P.pos)].start < P.song.beats ? 1 : 0)));
+$('nSec').addEventListener('click', () => jumpSec(secAt(P.pos) + 1));
+$('pSong').addEventListener('click', () => loadSong(P.i - 1));
+$('nSong').addEventListener('click', () => loadSong(P.i + 1));
+$('from').addEventListener('change', e => jumpSec(+e.target.value));
+$('speed').addEventListener('change', () => { P.t0 = performance.now(); P.b0 = P.pos; });
+$('exit').addEventListener('click', () => show('sets'));
+document.addEventListener('keydown', e => {
+  if (!$('stage').classList.contains('on') || e.target.matches('select')) return;
+  const k = e.key;
+  if (k === ' ') { e.preventDefault(); setPlaying(!P.playing); }
+  else if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); $('nSec').click(); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); $('pSec').click(); }
+  else if (k === 'ArrowDown' || k === 'n') { e.preventDefault(); loadSong(P.i + 1); }
+  else if (k === 'ArrowUp' || k === 'p') { e.preventDefault(); loadSong(P.i - 1); }
+  else if (k === 'Escape') show('sets');
+});
+
+// ---- MIDI da Cubase: program change = brano, clock = posizione ----
+let clockOff = 0, clockPos = 0;
+function onMidi(ev) {
+  const [st, d1, d2] = ev.data, type = st & 0xF0;
+  if (type === 0xC0) {
+    const ids = setIds(), i = ids.findIndex(id => +byId(id).midi === d1);
+    if (i >= 0) { loadSong(i); clockOff = clockPos; }
+  } else if (st === 0xF2) { clockPos = ((d2 << 7) | d1) / 4; P.pos = Math.max(0, clockPos - clockOff); }
+  else if (st === 0xFA) { clockPos = 0; clockOff = 0; P.pos = 0; P.src = 'midi'; P.playing = true; $('play').textContent = 'Pausa'; }
+  else if (st === 0xFB) { P.src = 'midi'; P.playing = true; $('play').textContent = 'Pausa'; }
+  else if (st === 0xFC) { P.playing = false; $('play').textContent = 'Play'; }
+  else if (st === 0xF8 && P.src === 'midi' && P.playing) { clockPos += 1 / 24; P.pos = Math.max(0, clockPos - clockOff); }
+}
+$('midiBtn').addEventListener('click', async () => {
+  try {
+    const acc = await navigator.requestMIDIAccess();
+    const ins = [...acc.inputs.values()];
+    ins.forEach(i => i.onmidimessage = onMidi);
+    P.src = 'midi';
+    $('stMsg').textContent = ins.length ? `MIDI attivo: ascolto ${ins.map(i => i.name).join(', ')}. Il tempo arriva da Cubase.` : 'MIDI attivo ma nessuna porta trovata.';
+    $('midiBtn').classList.add('pri');
+  } catch {
+    $('stMsg').textContent = 'MIDI non disponibile qui. Apri la pagina in Chrome (PC o Android) dal tuo sito, non dall\'anteprima.';
+  }
+});
+
+// ---- Viste ----
+function show(v) {
+  view = v;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v));
+  $('v-songs').hidden = v !== 'songs'; $('v-sets').hidden = v !== 'sets';
+  $('stage').classList.toggle('on', v === 'stage');
+  if (v === 'songs') renderSongs();
+  if (v === 'sets') renderSets();
+  if (v === 'stage') { setPlaying(false); loadSong(P.song ? P.i : 0); }
+}
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+show('songs');
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
